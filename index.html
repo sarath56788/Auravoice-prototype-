@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AuraVoice — Everyday Voice-First Assistant</title>
+    <style>
+        :root {
+            --bg: #0f172a;
+            --card: #1e293b;
+            --accent: #38bdf8;
+            --accent-glow: rgba(56, 189, 248, 0.35);
+            --text: #f8fafc;
+            --muted: #94a3b8;
+            --danger: #ef4444;
+            --success: #22c55e;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+        body { background: var(--bg); color: var(--text); min-height: 100vh; display: flex; flex-direction: column; align-items: center; padding: 24px; }
+        header { width: 100%; max-width: 720px; display: flex; justify-content: space-between; align-items: center; margin-bottom: 32px; border-bottom: 1px solid #334155; padding-bottom: 16px; }
+        .badge { background: rgba(56, 189, 248, 0.15); color: var(--accent); padding: 4px 12px; border-radius: 999px; font-size: 0.8rem; font-weight: 600; border: 1px solid rgba(56, 189, 248, 0.3); }
+        .badge.expired { background: rgba(239, 68, 68, 0.15); color: var(--danger); border-color: rgba(239, 68, 68, 0.3); }
+        main { width: 100%; max-width: 720px; display: flex; flex-direction: column; gap: 24px; }
+        .mic-container { background: var(--card); border-radius: 20px; padding: 40px 24px; text-align: center; border: 1px solid #334155; box-shadow: 0 10px 30px rgba(0,0,0,0.3); }
+        #mic-btn { width: 96px; height: 96px; border-radius: 50%; border: none; background: var(--accent); color: #0f172a; font-size: 2rem; cursor: pointer; transition: all 0.25s ease; box-shadow: 0 0 0 0 var(--accent-glow); display: inline-flex; align-items: center; justify-content: center; margin-bottom: 16px; }
+        #mic-btn:hover { transform: scale(1.05); }
+        #mic-btn.listening { background: var(--danger); color: white; animation: pulse 1.5s infinite; }
+        #mic-btn:disabled { background: #475569; cursor: not-allowed; opacity: 0.6; }
+        @keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.6); } 70% { box-shadow: 0 0 0 22px rgba(239, 68, 68, 0); } 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); } }
+        #status { font-size: 1.1rem; font-weight: 500; margin-bottom: 8px; }
+        #transcript { color: var(--accent); font-style: italic; min-height: 24px; font-size: 0.95rem; }
+        .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+        @media (max-width: 600px) { .grid { grid-template-columns: 1fr; } }
+        .panel { background: var(--card); border-radius: 16px; padding: 20px; border: 1px solid #334155; }
+        .panel h3 { font-size: 0.95rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); margin-bottom: 12px; display: flex; justify-content: space-between; }
+        ul { list-style: none; display: flex; flex-direction: column; gap: 8px; }
+        li { background: #0f172a; padding: 10px 14px; border-radius: 8px; font-size: 0.9rem; display: flex; justify-content: space-between; align-items: center; border: 1px solid #1e293b; }
+        .cmd-list li { color: var(--muted); font-size: 0.85rem; }
+        .cmd-list strong { color: var(--text); }
+        #lock-overlay { display: none; background: rgba(15, 23, 42, 0.95); border: 1px solid var(--danger); border-radius: 16px; padding: 32px; text-align: center; }
+    </style>
+</head>
+<body>
+    <header>
+        <div>
+            <h1 style="font-size: 1.4rem;">🎙️ AuraVoice</h1>
+            <p style="font-size: 0.8rem; color: var(--muted);">Everyday Hands-Free Assistant</p>
+        </div>
+        <span id="trial-badge" class="badge">Active until Dec 4, 2026</span>
+    </header>
+
+    <main>
+        <div id="lock-overlay">
+            <h2 style="color: var(--danger); margin-bottom: 12px;">Prototype Access Expired</h2>
+            <p style="color: var(--muted);">This public prototype was configured to run through <strong>December 4, 2026</strong>. Contact the repository owner to unlock production access.</p>
+        </div>
+
+        <div class="mic-container" id="app-controls">
+            <button id="mic-btn" title="Tap to Speak">🎤</button>
+            <div id="status">Tap microphone and speak a command</div>
+            <div id="transcript"></div>
+        </div>
+
+        <div class="grid">
+            <div class="panel">
+                <h3><span>📝 Live Tasks & Notes</span><span id="task-count">0</span></h3>
+                <ul id="task-list">
+                    <li style="color: var(--muted); justify-content: center;">No tasks yet. Say "Add task buy groceries"</li>
+                </ul>
+            </div>
+
+            <div class="panel">
+                <h3><span>🗣️ Everyday Voice Commands</span></h3>
+                <ul class="cmd-list">
+                    <li><strong>"Add task [item]"</strong> — Saves to your daily list</li>
+                    <li><strong>"Read my tasks"</strong> — Speaks your pending items</li>
+                    <li><strong>"Clear tasks"</strong> — Resets your daily list</li>
+                    <li><strong>"Set timer for [X] seconds/minutes"</strong> — Starts countdown</li>
+                    <li><strong>"What time is it?"</strong> / <strong>"What's today's date?"</strong></li>
+                    <li><strong>"Calculate [math expression]"</strong> — Quick voice math</li>
+                </ul>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        // --- EXPIRATION GUARD: Active through December 4, 2026 (23:59:59 local time) ---
+        const EXPIRATION_DATE = new Date('2026-12-04T23:59:59');
+        const now = new Date();
+        const badge = document.getElementById('trial-badge');
+        const micBtn = document.getElementById('mic-btn');
+        const statusEl = document.getElementById('status');
+        const transcriptEl = document.getElementById('transcript');
+        const taskListEl = document.getElementById('task-list');
+        const taskCountEl = document.getElementById('task-count');
+
+        if (now > EXPIRATION_DATE) {
+            badge.textContent = 'Expired (Dec 4, 2026)';
+            badge.classList.add('expired');
+            micBtn.disabled = true;
+            document.getElementById('app-controls').style.display = 'none';
+            document.getElementById('lock-overlay').style.display = 'block';
+        } else {
+            const daysLeft = Math.ceil((EXPIRATION_DATE - now) / (1000 * 60 * 60 * 24));
+            badge.textContent = `Active (${daysLeft}d left • Ends Dec 4, 2026)`;
+        }
+
+        // --- STATE & STORAGE ---
+        let tasks = JSON.parse(localStorage.getItem('auravoice_tasks') || '[]');
+        function renderTasks() {
+            taskCountEl.textContent = tasks.length;
+            if (tasks.length === 0) {
+                taskListEl.innerHTML = '<li style="color: var(--muted); justify-content: center;">No tasks yet. Say "Add task buy groceries"</li>';
+                return;
+            }
+            taskListEl.innerHTML = tasks.map((t, i) => `<li><span>${t}</span><button onclick="removeTask(${i})" style="background:none;border:none;color:#ef4444;cursor:pointer;">✕</button></li>`).join('');
+        }
+        window.removeTask = (idx) => {
+            tasks.splice(idx, 1);
+            localStorage.setItem('auravoice_tasks', JSON.stringify(tasks));
+            renderTasks();
+        };
+        renderTasks();
+
+        // --- SPEECH SYNTHESIS (TTS) ---
+        function speak(text) {
+            statusEl.textContent = text;
+            if ('speechSynthesis' in window) {
+                window.speechSynthesis.cancel();
+                const utter = new SpeechSynthesisUtterance(text);
+                utter.rate = 1.05;
+                window.speechSynthesis.speak(utter);
+            }
+        }
+
+        // --- INTENT ROUTER FOR EVERYDAY USE ---
+        function processCommand(raw) {
+            const cmd = raw.toLowerCase().trim();
+            transcriptEl.textContent = `"${raw}"`;
+
+            if (cmd.startsWith('add task ') || cmd.startsWith('remind me to ') || cmd.startsWith('add note ')) {
+                const item = raw.replace(/^(add task|remind me to|add note)\s+/i, '').trim();
+                if (item) {
+                    tasks.push(item);
+                    localStorage.setItem('auravoice_tasks', JSON.stringify(tasks));
+                    renderTasks();
+                    speak(`Added ${item} to your tasks.`);
+                }
+            } else if (cmd.includes('read my tasks') || cmd.includes('what are my tasks') || cmd.includes('list tasks')) {
+                if (tasks.length === 0) speak('You have no tasks on your list.');
+                else speak(`You have ${tasks.length} tasks: ${tasks.join(', ')}.`);
+            } else if (cmd.includes('clear tasks') || cmd.includes('delete all tasks')) {
+                tasks = [];
+                localStorage.setItem('auravoice_tasks', JSON.stringify(tasks));
+                renderTasks();
+                speak('All tasks cleared.');
+            } else if (cmd.includes('time')) {
+                const timeStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+                speak(`It is currently ${timeStr}.`);
+            } else if (cmd.includes('date') || cmd.includes('what day is it')) {
+                const dateStr = new Date().toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
+                speak(`Today is ${dateStr}.`);
+            } else if (cmd.includes('timer')) {
+                const match = cmd.match(/(\d+)\s*(second|minute)/);
+                if (match) {
+                    const val = parseInt(match[1], 10);
+                    const unit = match[2];
+                    const ms = unit.startsWith('minute') ? val * 60000 : val * 1000;
+                    speak(`Timer set for ${val} ${unit}s.`);
+                    setTimeout(() => speak(`Time is up! Your ${val} ${unit} timer is complete.`), ms);
+                } else {
+                    speak('Please specify the duration, like set timer for 30 seconds.');
+                }
+            } else if (cmd.startsWith('calculate ') || cmd.startsWith('what is ')) {
+                const expr = cmd.replace(/^(calculate|what is)\s+/i, '').replace(/x|times/g, '*').replace(/divided by/g, '/').replace(/plus/g, '+').replace(/minus/g, '-').replace(/[^0-9+\-*/().\s]/g, '');
+                try {
+                    const res = Function('"use strict";return (' + expr + ')')();
+                    if (!isNaN(res)) speak(`The answer is ${res}.`);
+                    else speak('I could not calculate that expression.');
+                } catch {
+                    speak('Sorry, I could not compute that math.');
+                }
+            } else {
+                speak(`I heard: ${raw}. Try saying "Add task", "Set timer", or "What time is it?".`);
+            }
+        }
+
+        // --- SPEECH RECOGNITION (STT) ---
+        const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+        if (!SpeechRecognition) {
+            statusEl.textContent = 'Speech Recognition not supported in this browser. Please use Chrome or Edge.';
+            micBtn.disabled = true;
+        } else {
+            const recognition = new SpeechRecognition();
+            recognition.lang = 'en-US';
+            recognition.interimResults = false;
+            recognition.maxAlternatives = 1;
+
+            micBtn.addEventListener('click', () => {
+                if (new Date() > EXPIRATION_DATE) return;
+                recognition.start();
+            });
+
+            recognition.onstart = () => {
+                micBtn.classList.add('listening');
+                statusEl.textContent = 'Listening... Speak now';
+            };
+
+            recognition.onresult = (event) => {
+                const speechResult = event.results[0][0].transcript;
+                processCommand(speechResult);
+            };
+
+            recognition.onerror = (event) => {
+                micBtn.classList.remove('listening');
+                statusEl.textContent = `Voice error: ${event.error}. Tap to try again.`;
+            };
+
+            recognition.onend = () => {
+                micBtn.classList.remove('listening');
+            };
+        }
+    </script>
+</body>
+</html>
